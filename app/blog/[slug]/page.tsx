@@ -1,14 +1,14 @@
 import Link from 'next/link';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
-import { CalendarDays, Clock, Table, User } from 'lucide-react';
+import { CalendarDays, Clock, User } from 'lucide-react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 
 interface TableOfContentsItem {
   id: string;
   title: string;
-  items?: TableOfContentsItems[];
+  items?: TableOfContentsItem[];
 }
 
 const mockTableOfContents: TableOfContentsItem[] = [

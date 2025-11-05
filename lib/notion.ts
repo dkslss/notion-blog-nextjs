@@ -53,9 +53,14 @@ export async function getPublishedPosts(): Promise<Post[]> {
 
     return posts;
   } catch (error) {
-    console.error('❌ Notion API 호출 중 오류 발생:', error);
-    if (error instanceof Error) {
-      console.error('에러 메시지:', error.message);
+    // 프로덕션 환경에서는 에러를 로깅하지 않음
+    if (process.env.NODE_ENV === 'development') {
+      // eslint-disable-next-line no-console
+      console.error('❌ Notion API 호출 중 오류 발생:', error);
+      if (error instanceof Error) {
+        // eslint-disable-next-line no-console
+        console.error('에러 메시지:', error.message);
+      }
     }
     return [];
   }
@@ -121,7 +126,11 @@ export function getTagsWithCount(posts: Post[]) {
       ...tags,
     ];
   } catch (error) {
-    console.error('❌ 태그 목록 조회 중 오류 발생:', error);
+    // 프로덕션 환경에서는 에러를 로깅하지 않음
+    if (process.env.NODE_ENV === 'development') {
+      // eslint-disable-next-line no-console
+      console.error('❌ 태그 목록 조회 중 오류 발생:', error);
+    }
     return [
       {
         id: 'all',
