@@ -21,17 +21,20 @@ export default async function Home({ searchParams }: HomeProps) {
   const params = await searchParams;
   const selectedTag = params.tag;
 
-  // Notion에서 블로그 포스트 가져오기 (1번의 API 호출)
-  const allPosts = await getPublishedPosts();
+  // 태그 필터링 여부에 따라 API 호출 전략 분기
+  const hasTagFilter = selectedTag && selectedTag !== '전체';
 
-  // 가져온 포스트로 태그 목록 생성 (API 호출 없이 계산)
+  // 태그 목록 계산을 위한 전체 포스트 + 필터링된 포스트를 병렬로 가져오기
+  const [allPosts, filteredPosts] = await Promise.all([
+    getPublishedPosts(), // 태그 목록 계산용
+    hasTagFilter ? getPublishedPosts({ tag: selectedTag }) : null,
+  ]);
+
+  // 가져온 포스트로 태그 목록 생성
   const tags = getTagsWithCount(allPosts);
 
-  // 선택된 태그로 포스트 필터링
-  const posts =
-    selectedTag && selectedTag !== '전체'
-      ? allPosts.filter((post) => post.tags?.includes(selectedTag))
-      : allPosts;
+  // 필터링된 포스트가 있으면 사용, 없으면 전체 포스트 사용
+  const posts = filteredPosts ?? allPosts;
 
   return (
     <div className="container py-8">

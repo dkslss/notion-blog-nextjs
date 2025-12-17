@@ -10,23 +10,47 @@ const notion = new Client({
   auth: process.env.NOTION_TOKEN,
 });
 
-export async function getPublishedPosts(): Promise<Post[]> {
+interface GetPublishedPostsOptions {
+  tag?: string;
+}
+
+export async function getPublishedPosts(options?: GetPublishedPostsOptions): Promise<Post[]> {
   const databaseId = process.env.NOTION_DATABASE_ID;
 
   if (!databaseId) {
     throw new Error('NOTION_DATABASE_ID 환경변수가 설정되지 않았습니다');
   }
 
+  const { tag } = options || {};
+
+  // 기본 필터: Published 상태만
+  const statusFilter = {
+    property: 'Status',
+    select: {
+      equals: 'Published',
+    },
+  };
+
+  // 태그 필터가 있고 '전체'가 아닌 경우 AND 조건 추가
+  const filter =
+    tag && tag !== '전체'
+      ? {
+          and: [
+            statusFilter,
+            {
+              property: 'Tags',
+              multi_select: {
+                contains: tag,
+              },
+            },
+          ],
+        }
+      : statusFilter;
+
   try {
-    // ✅ v2에서는 databases.query가 제대로 작동!
     const response = await notion.databases.query({
       database_id: databaseId,
-      filter: {
-        property: 'Status',
-        select: {
-          equals: 'Published',
-        },
-      },
+      filter,
       sorts: [
         {
           property: 'Date',
