@@ -6,13 +6,51 @@ import type {
 } from '@notionhq/client/build/src/api-endpoints';
 import { Post } from '@/types/blog';
 
+import { NotionToMarkdown } from 'notion-to-md';
+
 const notion = new Client({
   auth: process.env.NOTION_TOKEN,
 });
+// 인스턴스 생성
+const n2m = new NotionToMarkdown({ notionClient: notion });
 
 interface GetPublishedPostsOptions {
   tag?: string;
 }
+
+export const getPostBySlug = async (
+  slug: string
+): Promise<{
+  markdown: string;
+  post: Post;
+}> => {
+  const response = await notion.databases.query({
+    database_id: process.env.NOTION_DATABASE_ID!,
+    filter: {
+      and: [
+        {
+          property: 'Slug',
+          rich_text: {
+            equals: slug,
+          },
+        },
+        {
+          property: 'Status',
+          select: {
+            equals: 'Published',
+          },
+        },
+      ],
+    },
+  });
+  const mdBlocks = await n2m.pageToMarkdown(response.results[0].id);
+  const { parent } = n2m.toMarkdownString(mdBlocks);
+
+  return {
+    markdown: parent,
+    post: transformNotionPageToPost(response.results[0] as PageObjectResponse),
+  };
+};
 
 export async function getPublishedPosts(options?: GetPublishedPostsOptions): Promise<Post[]> {
   const databaseId = process.env.NOTION_DATABASE_ID;
@@ -108,7 +146,7 @@ function transformNotionPageToPost(page: PageObjectResponse): Post {
     id: page.id,
     title: properties.Title?.title?.[0]?.plain_text || '제목 없음',
     description: properties.Description?.rich_text?.[0]?.plain_text,
-    slug: properties.Slug?.rich_text?.[0]?.plain_text,
+    slug: properties.Slug?.rich_text?.[0]?.plain_text || page.id,
     tags: properties.Tags?.multi_select?.map((tag: { name: string }) => tag.name) || [],
     author:
       (properties.Author?.people?.[0] as PersonUserObjectResponse)?.name ||

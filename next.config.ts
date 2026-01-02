@@ -1,5 +1,6 @@
 // next.config.ts
 import type { NextConfig } from 'next';
+import createMDX from '@next/mdx';
 
 const nextConfig: NextConfig = {
   images: {
@@ -22,6 +23,11 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  pageExtensions: ['ts', 'tsx', 'md', 'jsx', 'mdx', 'md'],
 };
 
-export default nextConfig;
+const withMDX = createMDX({
+  // 필요한 마크다운 플러그인을 추가 할 수 있음.
+});
+
+export default withMDX(nextConfig);
