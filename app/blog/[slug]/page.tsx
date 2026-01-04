@@ -7,102 +7,37 @@ import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/ca
 import { getPostBySlug } from '@/lib/notion';
 import { formatDate } from '@/lib/date';
 import { MDXRemote } from 'next-mdx-remote/rsc';
+import remarkGfm from 'remark-gfm';
+import rehypePrettyCode from 'rehype-pretty-code';
+import rehypeSlug from 'rehype-slug';
+import rehypeSanitize from 'rehype-sanitize';
 
-interface TableOfContentsItem {
-  id: string;
-  title: string;
-  items?: TableOfContentsItem[];
+import { compile } from "@mdx-js/mdx";
+import withSlugs from "rehype-slug";
+import withToc from "@stefanprobst/rehype-extract-toc";
+import withTocExport from "@stefanprobst/rehype-extract-toc/mdx";
+
+interface TocEntry {
+  value: string;
+  depth: number;
+  id?: string;
+  children?: Array<TocEntry>;
 }
 
-const mockTableOfContents: TableOfContentsItem[] = [
-  {
-    id: 'intro',
-    title: '소개',
-    items: [],
-  },
-  {
-    id: 'getting-started',
-    title: '시작하기',
-    items: [
-      {
-        id: 'prerequisites',
-        title: '사전 준비사항',
-        items: [
-          {
-            id: 'node-installation',
-            title: 'Node.js 설치',
-          },
-          {
-            id: 'npm-setup',
-            title: 'NPM 설정',
-          },
-        ],
-      },
-      {
-        id: 'project-setup',
-        title: '프로젝트 설정',
-        items: [
-          {
-            id: 'create-project',
-            title: '프로젝트 생성',
-          },
-          {
-            id: 'folder-structure',
-            title: '폴더 구조',
-          },
-        ],
-      },
-    ],
-  },
-  {
-    id: 'shadcn-ui-setup',
-    title: 'Shadcn UI 설정하기',
-    items: [
-      {
-        id: 'installation',
-        title: '설치 방법',
-        items: [
-          {
-            id: 'cli-installation',
-            title: 'CLI 도구 설치',
-          },
-          {
-            id: 'component-setup',
-            title: '컴포넌트 설정',
-          },
-        ],
-      },
-      {
-        id: 'configuration',
-        title: '환경 설정',
-        items: [
-          {
-            id: 'theme-setup',
-            title: '테마 설정',
-          },
-          {
-            id: 'typography',
-            title: '타이포그래피',
-          },
-        ],
-      },
-    ],
-  },
-];
+type Toc = Array<TocEntry>;
 
-function TableOfContentsLink({ item }: { item: TableOfContentsItem }) {
+function TableOfContentsLink({ item }: { item: TocEntry}) {
   return (
     <div className="space-y-2">
-      <Link
-        key={item.id}
+      <a
         href={`#${item.id}`}
         className={`hover:text-foreground text-muted-foreground block font-medium transition-colors`}
       >
-        {item.title}
-      </Link>
-      {item.items && item.items.length > 0 && (
+        {item.value}
+      </a>
+      {item.children && item.children.length > 0 && (
         <div className="space-y-2 pl-4">
-          {item.items.map((subItem) => (
+          {item.children.map((subItem) => (
             <TableOfContentsLink key={subItem.id} item={subItem} />
           ))}
         </div>
@@ -118,6 +53,15 @@ interface BlogPostProps {
 export default async function BlogPost({ params }: BlogPostProps) {
   const { slug } = await params;
   const { markdown, post } = await getPostBySlug(slug);
+
+  const { data } = await compile(markdown, {
+    rehypePlugins: [
+      withSlugs,
+      withToc,
+      withTocExport,
+    ],
+  });
+
 
   return (
     <div className="container py-12">
@@ -153,8 +97,20 @@ export default async function BlogPost({ params }: BlogPostProps) {
           <Separator className="my-8" />
 
           {/* 블로그 본문 */}
-          <div className="prose prose-neutral prose-sm dark:prose-invert max-w-none">
-            <MDXRemote source={markdown} />
+          <div className="prose prose-neutral dark:prose-invert prose-headings:scroll-mt-14 max-w-none">
+            <MDXRemote 
+              source={markdown} 
+              options={{
+                mdxOptions: {
+                  remarkPlugins: [remarkGfm],
+                  rehypePlugins: [
+                    rehypeSanitize,  // 1. 먼저 악성 스크립트 제거
+                    rehypeSlug,      // 2. 헤딩에 id 추가
+                    [rehypePrettyCode, { theme: 'github-dark' }],  // 3. 코드 하이라이팅
+                  ],
+                },
+              }}
+            />
           </div>
 
           <Separator className="my-16" />
@@ -196,9 +152,7 @@ export default async function BlogPost({ params }: BlogPostProps) {
             <div className="bg-muted/50 space-y-4 rounded-lg p-6 backdrop-blur-sm">
               <h3 className="text-lg font-semibold">목차</h3>
               <nav className="space-y-3 text-sm">
-                {mockTableOfContents.map((item) => (
-                  <TableOfContentsLink key={item.id} item={item} />
-                ))}
+              {data?.toc?.map((item) => <TableOfContentsLink key={item.id} item={item} />)}
               </nav>
             </div>
           </div>
