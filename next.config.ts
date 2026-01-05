@@ -2,6 +2,8 @@
 import type { NextConfig } from 'next';
 import createMDX from '@next/mdx';
 
+console.log('process.env.NODE_ENV : ',process.env.NODE_ENV);
+console.log('process.env.ENV_NAME : ',process.env.ENV_NAME);
 const nextConfig: NextConfig = {
   images: {
     remotePatterns: [
